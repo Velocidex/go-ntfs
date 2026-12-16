@@ -433,10 +433,14 @@ func GetAllVCNs(ntfs *NTFSContext,
 		return result
 	}
 
-	for {
+	// Each fragment starts right after the previous one ends, so
+	// vcn_start strictly increases along the chain and it can not
+	// cycle; bounding by the number of attributes guards against a
+	// corrupt attribute list without capping legitimately long
+	// chains (a large fragmented file can have hundreds).
+	for len(result) < len(attributes) {
 		selected_attribute, err = findNextVCN(attributes, selected_attribute)
-		// Protect ourselves from cycles.
-		if err != nil || len(result) > 20 {
+		if err != nil {
 			break
 		}
 
@@ -453,7 +457,7 @@ func findNextVCN(attributes []*attrInfo, selected_attribute *attrInfo) (*attrInf
 	}
 
 	for _, attr := range attributes {
-		if attr.attr_type == attr.attr_type &&
+		if attr.attr_type == selected_attribute.attr_type &&
 			attr.vcn_start == selected_attribute.vcn_end+1 &&
 			attr.attr_name == selected_attribute.attr_name {
 			return attr, nil
