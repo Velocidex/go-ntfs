@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"time"
 )
@@ -396,6 +397,14 @@ type USNCarvedRecord struct {
 	DiskOffset int64
 }
 
+// CarveUSN carves USN_RECORD_V2 records from stream. "start" is an
+// absolute offset into the stream and size is a LENGTH in bytes from it
+// (previously the offset was ignored and size was treated as an absolute end).
+// A record is reported when it begins in [start, start+size): an offset that
+// lands inside a record skips that record (scanning continues at the next
+// 8 byte aligned offset, so a partial record is never reported) and a record
+// beginning before the end is reported whole even if it extends past it.
+// DiskOffset is always the absolute offset in the stream.
 func CarveUSN(ctx context.Context,
 	ntfs_ctx *NTFSContext,
 	stream io.ReaderAt,
@@ -426,7 +435,25 @@ func CarveUSN(ctx context.Context,
 		now := time.Now()
 		reporting_size := int64(512 * 1024 * 1024)
 
-		for i := int64(0); i < size; i += step {
+		if start < 0 {
+			start = 0
+		}
+		if size <= 0 {
+			return
+		}
+		end := start + size
+		if end < start { // overflow
+			end = math.MaxInt64
+		}
+
+		// USN_RECORD_V2 entries are 8 byte aligned in the stream and
+		// the scan below is relative to i, so keep i aligned.
+		first := (start + 7) &^ 7
+		if first < start { // overflow
+			return
+		}
+
+		for i := first; i < end; i += step {
 			select {
 			case <-ctx.Done():
 				return
@@ -435,6 +462,7 @@ func CarveUSN(ctx context.Context,
 
 			n, err := stream.ReadAt(buffer, i)
 			if err != nil && err != io.EOF {
+				ntfs_ctx.Log("CarveUSN: read error at offset %#x, stopping: %v", i, err)
 				return
 			}
 
@@ -450,8 +478,12 @@ func CarveUSN(ctx context.Context,
 			// that starts before the overlap is fully inside this
 			// buffer.
 			limit := int64(n) - 0x10
-			if i+step < size && step < limit {
+			if i+step < end && step < limit {
 				limit = step
+			}
+			// never begin a record at or after the end.
+			if end-i < limit {
+				limit = end - i
 			}
 
 			// USN_RECORD_V2 entries are 64 bit aligned.
