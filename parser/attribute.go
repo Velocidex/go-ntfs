@@ -307,6 +307,17 @@ func (self *MappedReader) Ranges() []Range {
 }
 
 func (self *MappedReader) _Ranges() []Range {
+	// A compressed run decompresses to its full Length. Its Reader
+	// describes where the compressed clusters live (possibly a
+	// RangeReader when they are split over several runs) which says
+	// nothing about the uncompressed layout, so never consult it.
+	if self.CompressedLength > 0 {
+		return []Range{Range{
+			Offset: self.FileOffset * self.ClusterSize,
+			Length: self.Length * self.ClusterSize,
+		}}
+	}
+
 	// If the delegate can tell us more about its ranges then pass
 	// it on otherwise we consider the entire run a single range.
 	delegate, ok := self.Reader.(RangeReaderAt)
