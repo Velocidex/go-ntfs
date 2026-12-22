@@ -175,6 +175,12 @@ func XpressHuffmanDecompress(in []byte, decompressed_size int) (
 	out []byte, err error) {
 	debugXpressDecompress("XpressHuffmanDecompress in:\n%s\n", debugHexDump(in))
 
+	if decompressed_size < 0 {
+		return nil, corruptStreamError
+	}
+	if decompressed_size > MAX_DECOMPRESSED_FILE {
+		return nil, compressionTooLarge
+	}
 	if len(in) < 256 {
 		return nil, endOfStreamError
 	}
