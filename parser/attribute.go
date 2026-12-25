@@ -340,8 +340,14 @@ func (self *MappedReader) _Ranges() []Range {
 
 func (self *MappedReader) Decompress(reader io.ReaderAt, cluster_size int64) ([]byte, error) {
 	DebugPrint(DEBUG_NTFS, "Decompress %v\n", self)
-	compressed := make([]byte,
-		CapInt64(self.CompressedLength*cluster_size, MAX_DECOMPRESSED_FILE))
+	if self.CompressedLength <= 0 || cluster_size <= 0 {
+		return nil, nil
+	}
+	compressedLen := int64(MAX_DECOMPRESSED_FILE)
+	if self.CompressedLength <= MAX_DECOMPRESSED_FILE/cluster_size {
+		compressedLen = self.CompressedLength * cluster_size
+	}
+	compressed := make([]byte, compressedLen)
 	n, err := reader.ReadAt(compressed, self.TargetOffset*cluster_size)
 	if err != nil && err != io.EOF {
 		return compressed, err
