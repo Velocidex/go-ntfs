@@ -539,7 +539,7 @@ func joinAllVCNs(ntfs *NTFSContext, vcns []*NTFS_ATTRIBUTE) []*MappedReader {
 		}
 
 		// Something went wrong here - this is an invalid unit size.
-		if compression_unit_size == 0 {
+		if compression_unit_size <= 0 {
 			return nil
 		}
 
