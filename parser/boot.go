@@ -17,7 +17,11 @@ func (self *NTFS_BOOT_SECTOR) ClusterSize() int64 {
 }
 
 func (self *NTFS_BOOT_SECTOR) BlockCount() int64 {
-	return int64(self._volume_size()) / int64(self.ClusterSize())
+	clusterSize := self.ClusterSize()
+	if clusterSize <= 0 {
+		return 0
+	}
+	return int64(self._volume_size()) / clusterSize
 }
 
 func (self *NTFS_BOOT_SECTOR) VolumeSize() int64 {
