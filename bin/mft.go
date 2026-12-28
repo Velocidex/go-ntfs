@@ -56,7 +56,8 @@ func doMFTFromFile() {
 }
 
 func doMFTFromImage() {
-	filename_filter := regexp.MustCompile(*mft_command_filename_filter)
+	filename_filter, err := regexp.Compile(*mft_command_filename_filter)
+	kingpin.FatalIfError(err, "Filename filter")
 
 	reader, err := parser.NewPagedReader(&parser.OffsetReader{
 		Offset: *mft_command_image_offset,
