@@ -121,8 +121,13 @@ func (self *INDEX_NODE_HEADER) ScanSlack(ntfs *NTFSContext) []*INDEX_RECORD_ENTR
 
 	// start at the last record and carve until the end of the
 	// allocation.
-	start := int32(self.Offset_to_end_index_entry())
-	end := self.SizeOfEntriesAlloc() - 0x52
+	rawStart := self.Offset_to_end_index_entry()
+	alloc := self.SizeOfEntriesAlloc()
+	if alloc <= 0x52 || uint64(rawStart) >= uint64(alloc-0x52) {
+		return result
+	}
+	start := int32(rawStart)
+	end := alloc - 0x52
 	for off := start; off < end; off++ {
 		test_struct := self.Profile.INDEX_RECORD_ENTRY(self.Reader, int64(off))
 		if test_struct.IsValid() {
