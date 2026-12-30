@@ -559,7 +559,7 @@ func testUSNEntry(ntfs_ctx *NTFSContext,
 	// Make a copy of the record to send to our caller.
 	buf := make([]byte, record_length)
 	n, err := record.Reader.ReadAt(buf, offset)
-	if err != nil {
+	if err != nil && err != io.EOF {
 		return nil, false
 	}
 

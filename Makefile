@@ -8,7 +8,7 @@ windows:
 	    -o ntfs.exe ./bin/*.go
 
 generate:
-	cd parser/ && binparsegen conversion.spec.yaml > ntfs_gen.go
+	cd parser/ && binparsegen conversion.spec.yaml | gofmt > ntfs_gen.go
 
 
 test:

@@ -229,8 +229,14 @@ func NewPagedReader(reader io.ReaderAt, pagesize int64, cache_size int) (*PagedR
 
 	// By default 10mb cache.
 	cache, err := NewLRU(cache_size, func(key int, value interface{}) {
+		slice := value.([]byte)
+
+		// Grow the page back to its original size before we put it
+		// back on the freelist.
+		slice = slice[:cap(slice)]
+
 		// Put the page back on the free list
-		self.freelist.Put(value.([]byte))
+		self.freelist.Put(slice)
 	}, "NewPagedReader")
 	if err != nil {
 		return nil, err

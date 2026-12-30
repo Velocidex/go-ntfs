@@ -9,19 +9,52 @@ import (
 
 // These are hand written parsers for often used structs.
 
+// The profile is shadowed so we can override some generated methods.
+type NTFSProfile struct {
+	*_NTFSProfile
+}
+
+func NewNTFSProfile() *NTFSProfile {
+	return _NewNTFSProfile()
+}
+
+// Hook up some stats for these
+func (self *NTFSProfile) ATTRIBUTE_LIST_ENTRY(reader io.ReaderAt, offset int64) *ATTRIBUTE_LIST_ENTRY {
+	STATS.Inc_ATTRIBUTE_LIST_ENTRY()
+	return self._NTFSProfile.ATTRIBUTE_LIST_ENTRY(reader, offset)
+}
+
+func (self *NTFSProfile) FILE_NAME(reader io.ReaderAt, offset int64) *FILE_NAME {
+	STATS.Inc_FILE_NAME()
+	return self._NTFSProfile.FILE_NAME(reader, offset)
+}
+
+func (self *NTFSProfile) MFT_ENTRY(reader io.ReaderAt, offset int64) *MFT_ENTRY {
+	STATS.Inc_MFT_ENTRY()
+	return self._NTFSProfile.MFT_ENTRY(reader, offset)
+}
+
+func (self *NTFSProfile) NTFS_ATTRIBUTE(reader io.ReaderAt, offset int64) *NTFS_ATTRIBUTE {
+	STATS.Inc_NTFS_ATTRIBUTE()
+	return NewNTFS_ATTRIBUTE(reader, offset, self)
+}
+
+func (self *NTFSProfile) STANDARD_INFORMATION(reader io.ReaderAt, offset int64) *STANDARD_INFORMATION {
+	STATS.Inc_STANDARD_INFORMATION()
+	return self._NTFSProfile.STANDARD_INFORMATION(reader, offset)
+}
+
+// Memory backed object for frequently used fields
 type NTFS_ATTRIBUTE struct {
-	b       [64]byte
-	Reader  io.ReaderAt
-	Offset  int64
-	Profile *NTFSProfile
+	*InternalNTFS_ATTRIBUTE
+	b [64]byte
 }
 
 func NewNTFS_ATTRIBUTE(Reader io.ReaderAt,
 	Offset int64, Profile *NTFSProfile) *NTFS_ATTRIBUTE {
+
 	result := &NTFS_ATTRIBUTE{
-		Reader:  Reader,
-		Offset:  Offset,
-		Profile: Profile,
+		InternalNTFS_ATTRIBUTE: Profile.InternalNTFS_ATTRIBUTE(Reader, Offset),
 	}
 
 	_, err := Reader.ReadAt(result.b[:], Offset)
@@ -29,10 +62,6 @@ func NewNTFS_ATTRIBUTE(Reader io.ReaderAt,
 		return result
 	}
 	return result
-}
-
-func (self *NTFS_ATTRIBUTE) Size() int {
-	return 64
 }
 
 func (self *NTFS_ATTRIBUTE) Type() *Enumeration {
@@ -213,96 +242,5 @@ func (self *NTFS_ATTRIBUTE) DebugString() string {
 		result += fmt.Sprintf("  Actual_size: %#0x\n", self.Actual_size())
 		result += fmt.Sprintf("  Initialized_size: %#0x\n", self.Initialized_size())
 	}
-	return result
-}
-
-// MFT_ENTRY with a bit of caching.
-type MFT_ENTRY struct {
-	Reader  io.ReaderAt
-	Offset  int64
-	Profile *NTFSProfile
-}
-
-func (self *MFT_ENTRY) Size() int {
-	return 0
-}
-
-func (self *MFT_ENTRY) Magic() *Signature {
-	value := ParseSignature(self.Reader, self.Profile.Off_MFT_ENTRY_Magic+self.Offset, 4)
-	return &Signature{value: value, signature: "FILE"}
-}
-
-func (self *MFT_ENTRY) Fixup_offset() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Fixup_offset+self.Offset)
-}
-
-func (self *MFT_ENTRY) Fixup_count() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Fixup_count+self.Offset)
-}
-
-func (self *MFT_ENTRY) Logfile_sequence_number() uint64 {
-	return ParseUint64(self.Reader, self.Profile.Off_MFT_ENTRY_Logfile_sequence_number+self.Offset)
-}
-
-func (self *MFT_ENTRY) Sequence_value() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Sequence_value+self.Offset)
-}
-
-func (self *MFT_ENTRY) Link_count() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Link_count+self.Offset)
-}
-
-func (self *MFT_ENTRY) Attribute_offset() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Attribute_offset+self.Offset)
-}
-
-func (self *MFT_ENTRY) Flags() *Flags {
-	value := ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Flags+self.Offset)
-	names := make(map[string]bool)
-
-	if value&(1<<0) != 0 {
-		names["ALLOCATED"] = true
-	}
-
-	if value&(1<<1) != 0 {
-		names["DIRECTORY"] = true
-	}
-
-	return &Flags{Value: uint64(value), Names: names}
-}
-
-func (self *MFT_ENTRY) Mft_entry_size() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Mft_entry_size+self.Offset)
-}
-
-func (self *MFT_ENTRY) Mft_entry_allocated() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Mft_entry_allocated+self.Offset)
-}
-
-func (self *MFT_ENTRY) Base_record_reference() uint64 {
-	return ParseUint64(self.Reader, self.Profile.Off_MFT_ENTRY_Base_record_reference+self.Offset)
-}
-
-func (self *MFT_ENTRY) Next_attribute_id() uint16 {
-	return ParseUint16(self.Reader, self.Profile.Off_MFT_ENTRY_Next_attribute_id+self.Offset)
-}
-
-func (self *MFT_ENTRY) Record_number() uint32 {
-	return ParseUint32(self.Reader, self.Profile.Off_MFT_ENTRY_Record_number+self.Offset)
-}
-func (self *MFT_ENTRY) DebugString() string {
-	result := fmt.Sprintf("struct MFT_ENTRY @ %#x:\n", self.Offset)
-	result += fmt.Sprintf("  Fixup_offset: %#0x\n", self.Fixup_offset())
-	result += fmt.Sprintf("  Fixup_count: %#0x\n", self.Fixup_count())
-	result += fmt.Sprintf("  Logfile_sequence_number: %#0x\n", self.Logfile_sequence_number())
-	result += fmt.Sprintf("  Sequence_value: %#0x\n", self.Sequence_value())
-	result += fmt.Sprintf("  Link_count: %#0x\n", self.Link_count())
-	result += fmt.Sprintf("  Attribute_offset: %#0x\n", self.Attribute_offset())
-	result += fmt.Sprintf("  Flags: %v\n", self.Flags().DebugString())
-	result += fmt.Sprintf("  Mft_entry_size: %#0x\n", self.Mft_entry_size())
-	result += fmt.Sprintf("  Mft_entry_allocated: %#0x\n", self.Mft_entry_allocated())
-	result += fmt.Sprintf("  Base_record_reference: %#0x\n", self.Base_record_reference())
-	result += fmt.Sprintf("  Next_attribute_id: %#0x\n", self.Next_attribute_id())
-	result += fmt.Sprintf("  Record_number: %#0x\n", self.Record_number())
 	return result
 }

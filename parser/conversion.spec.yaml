@@ -1,11 +1,12 @@
 Module: parser
 Profile: NTFSProfile
+ShadowProfile: true
 Filename: ntfs_profile.json
 GenerateDebugString: true
 Structs:
    - NTFS_BOOT_SECTOR
    - MFT_ENTRY
-   - NTFS_ATTRIBUTE
+   - InternalNTFS_ATTRIBUTE
    - NTFS_RESIDENT_ATTRIBUTE
    - STANDARD_INFORMATION
    - FILE_NAME
