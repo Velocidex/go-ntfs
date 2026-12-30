@@ -34,7 +34,7 @@
         "Record_number": [44, ["unsigned long"]]
     }],
 
-    "NTFS_ATTRIBUTE": [0, {
+    "InternalNTFS_ATTRIBUTE": [64, {
         "Type": [0, ["Enumeration", {
             "target": "unsigned long",
             "choices": {
